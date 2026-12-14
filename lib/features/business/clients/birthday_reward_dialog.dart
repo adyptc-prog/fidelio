@@ -63,7 +63,7 @@ class _BirthdayRewardDialogState extends ConsumerState<_BirthdayRewardDialog> {
   String _question() {
     final name = widget.customer.displayName;
     final birthday = widget.birthday;
-    final now = DateTime.now();
+    final now = ref.read(birthdayClockProvider)();
     final isToday =
         birthday.year == now.year &&
         birthday.month == now.month &&

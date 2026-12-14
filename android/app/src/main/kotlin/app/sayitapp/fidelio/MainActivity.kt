@@ -38,6 +38,7 @@ class MainActivity : FlutterActivity(), NfcAdapter.ReaderCallback {
     private var pendingLicensePickResult: MethodChannel.Result? = null
     private var pendingBackupFolderResult: MethodChannel.Result? = null
     private var pendingRestorePickResult: MethodChannel.Result? = null
+    private var pendingSmsPermissionResult: MethodChannel.Result? = null
     private var pendingSendPayload: ByteArray? = null
     private var nfcAdapter: NfcAdapter? = null
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -99,6 +100,61 @@ class MainActivity : FlutterActivity(), NfcAdapter.ReaderCallback {
                 "pickAndRestoreBackup" -> pickAndRestoreBackup(result)
                 else -> result.notImplemented()
             }
+        }
+
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            BIRTHDAY_SMS_CHANNEL_NAME,
+        ).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "sync" -> {
+                    val config = call.argument<String>("config")
+                    if (config == null) {
+                        result.error("BAD_ARGS", "Missing config.", null)
+                    } else {
+                        BirthdaySmsStore.saveConfig(applicationContext, config)
+                        BirthdaySmsRunner.runInBackground(applicationContext)
+                        result.success(null)
+                    }
+                }
+                "sentLog" -> result.success(BirthdaySmsStore.sentJson(applicationContext))
+                "hasSmsPermission" -> result.success(BirthdaySmsSender.hasPermission(this))
+                "requestSmsPermission" -> requestSmsPermission(result)
+                "autostartState" -> result.success(BackgroundStart.autostartState(this))
+                "openAutostartSettings" ->
+                    result.success(BackgroundStart.openAutostartSettings(this))
+                else -> result.notImplemented()
+            }
+        }
+    }
+
+    private fun requestSmsPermission(result: MethodChannel.Result) {
+        if (BirthdaySmsSender.hasPermission(this)) {
+            result.success(true)
+            return
+        }
+        if (pendingSmsPermissionResult != null) {
+            result.error("PERMISSION_BUSY", "A permission request is already open.", null)
+            return
+        }
+        pendingSmsPermissionResult = result
+        requestPermissions(
+            arrayOf(android.Manifest.permission.SEND_SMS),
+            SMS_PERMISSION_REQUEST_CODE,
+        )
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray,
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == SMS_PERMISSION_REQUEST_CODE) {
+            val granted = grantResults.isNotEmpty() &&
+                grantResults[0] == PackageManager.PERMISSION_GRANTED
+            pendingSmsPermissionResult?.success(granted)
+            pendingSmsPermissionResult = null
         }
     }
 
@@ -954,6 +1010,8 @@ class MainActivity : FlutterActivity(), NfcAdapter.ReaderCallback {
         private const val CHANNEL_NAME = "fidelio/nfc_access"
         private const val LICENSE_CHANNEL_NAME = "fidelio/license"
         private const val BACKUP_CHANNEL_NAME = "fidelio/backup"
+        private const val BIRTHDAY_SMS_CHANNEL_NAME = "fidelio/birthday_sms"
+        private const val SMS_PERMISSION_REQUEST_CODE = 8102
         private const val LICENSE_PREFS_NAME = "fidelio_license_prefs"
         private const val KEY_LICENSE_URI = "license_uri"
         private const val KEY_LAST_LICENSE_CHECK = "last_license_check_epoch"

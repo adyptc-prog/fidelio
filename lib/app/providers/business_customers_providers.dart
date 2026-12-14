@@ -15,6 +15,12 @@ final customerRepositoryProvider = Provider<CustomerRepository>((ref) {
   return DriftCustomerRepository(ref.watch(appDatabaseProvider));
 });
 
+/// The current time used by the birthday checks. Overridden in tests to
+/// simulate the day changing while the app stays open.
+final birthdayClockProvider = Provider<DateTime Function()>(
+  (ref) => DateTime.now,
+);
+
 final birthdayNotificationServiceProvider =
     Provider<BirthdayNotificationService>((ref) {
       return BirthdayNotificationService();
@@ -67,6 +73,7 @@ class BusinessCustomersController
     String? notes,
     int? birthMonth,
     int? birthDay,
+    bool? birthdaySmsConsent,
   }) async {
     final normalizedName = displayName.trim();
     final normalizedPhone = phone?.trim() ?? '';
@@ -99,6 +106,8 @@ class BusinessCustomersController
       lastBirthdayPromptYear: existing?.lastBirthdayPromptYear,
       rewardsEarned: existing?.rewardsEarned ?? 0,
       lastVisitAt: existing?.lastVisitAt,
+      birthdaySmsConsent:
+          birthdaySmsConsent ?? existing?.birthdaySmsConsent ?? false,
     );
 
     await repository.saveCustomer(customer);

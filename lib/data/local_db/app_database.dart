@@ -246,7 +246,10 @@ CREATE TABLE IF NOT EXISTS business_profiles (
   card_accent_color INTEGER,
   activity_symbol TEXT,
   local_public_key TEXT,
-  referral_program_enabled INTEGER NOT NULL DEFAULT 0
+  referral_program_enabled INTEGER NOT NULL DEFAULT 0,
+  birthday_sms_enabled INTEGER NOT NULL DEFAULT 0,
+  birthday_sms_message TEXT,
+  birthday_sms_hour INTEGER NOT NULL DEFAULT 10
 )
 ''',
   '''
@@ -265,7 +268,8 @@ CREATE TABLE IF NOT EXISTS customer_records (
   birth_day INTEGER,
   last_birthday_prompt_year INTEGER,
   rewards_earned INTEGER NOT NULL DEFAULT 0,
-  last_visit_at INTEGER
+  last_visit_at INTEGER,
+  birthday_sms_consent INTEGER NOT NULL DEFAULT 0
 )
 ''',
   '''
@@ -466,6 +470,30 @@ const _columnMigrationStatements = [
     column: 'referral_program_enabled',
     statement:
         'ALTER TABLE business_profiles ADD COLUMN referral_program_enabled INTEGER NOT NULL DEFAULT 0',
+  ),
+  _ColumnMigrationStatement(
+    table: 'business_profiles',
+    column: 'birthday_sms_enabled',
+    statement:
+        'ALTER TABLE business_profiles ADD COLUMN birthday_sms_enabled INTEGER NOT NULL DEFAULT 0',
+  ),
+  _ColumnMigrationStatement(
+    table: 'business_profiles',
+    column: 'birthday_sms_message',
+    statement:
+        'ALTER TABLE business_profiles ADD COLUMN birthday_sms_message TEXT',
+  ),
+  _ColumnMigrationStatement(
+    table: 'business_profiles',
+    column: 'birthday_sms_hour',
+    statement:
+        'ALTER TABLE business_profiles ADD COLUMN birthday_sms_hour INTEGER NOT NULL DEFAULT 10',
+  ),
+  _ColumnMigrationStatement(
+    table: 'customer_records',
+    column: 'birthday_sms_consent',
+    statement:
+        'ALTER TABLE customer_records ADD COLUMN birthday_sms_consent INTEGER NOT NULL DEFAULT 0',
   ),
   _ColumnMigrationStatement(
     table: 'customer_records',

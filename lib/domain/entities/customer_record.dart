@@ -17,6 +17,7 @@ class CustomerRecord {
     this.lastBirthdayPromptYear,
     this.rewardsEarned = 0,
     this.lastVisitAt,
+    this.birthdaySmsConsent = false,
   });
 
   final String customerId;
@@ -50,6 +51,10 @@ class CustomerRecord {
   /// had a delivery stamp added. Null if they have never visited yet.
   final DateTime? lastVisitAt;
 
+  /// Whether the customer agreed to receive a birthday SMS from this
+  /// business. The birthday SMS bot only texts customers who agreed.
+  final bool birthdaySmsConsent;
+
   bool get hasBirthday => birthMonth != null && birthDay != null;
 
   CustomerRecord copyWith({
@@ -66,6 +71,7 @@ class CustomerRecord {
     int? lastBirthdayPromptYear,
     int? rewardsEarned,
     DateTime? lastVisitAt,
+    bool? birthdaySmsConsent,
   }) {
     return CustomerRecord(
       customerId: customerId ?? this.customerId,
@@ -84,6 +90,7 @@ class CustomerRecord {
           lastBirthdayPromptYear ?? this.lastBirthdayPromptYear,
       rewardsEarned: rewardsEarned ?? this.rewardsEarned,
       lastVisitAt: lastVisitAt ?? this.lastVisitAt,
+      birthdaySmsConsent: birthdaySmsConsent ?? this.birthdaySmsConsent,
     );
   }
 }

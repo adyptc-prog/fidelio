@@ -126,8 +126,9 @@ class DriftBusinessRepository implements BusinessRepository {
 INSERT OR REPLACE INTO business_profiles
 (business_id, display_name, created_at, activity_domain,
  phone, email, address, card_accent_color, activity_symbol,
- local_public_key, referral_program_enabled)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+ local_public_key, referral_program_enabled, birthday_sms_enabled,
+ birthday_sms_message, birthday_sms_hour)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ''',
       [
         profile.businessId,
@@ -141,6 +142,9 @@ VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         profile.activitySymbol,
         profile.localPublicKey,
         _bool(profile.referralProgramEnabled),
+        _bool(profile.birthdaySmsEnabled),
+        profile.birthdaySmsMessage,
+        profile.birthdaySmsHour,
       ],
     );
   }
@@ -217,8 +221,8 @@ ORDER BY
 INSERT OR REPLACE INTO customer_records
 (customer_id, business_id, created_at, updated_at, display_name, status, phone,
  email, notes, linked_wallet_id, birth_month, birth_day, last_birthday_prompt_year,
- rewards_earned, last_visit_at)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+ rewards_earned, last_visit_at, birthday_sms_consent)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ''',
       [
         customer.customerId,
@@ -236,6 +240,7 @@ VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         customer.lastBirthdayPromptYear,
         customer.rewardsEarned,
         _nullableDate(customer.lastVisitAt),
+        _bool(customer.birthdaySmsConsent),
       ],
     );
   }
@@ -780,6 +785,11 @@ BusinessProfile _businessFromRow(Map<String, Object?> row) {
     activitySymbol: row['activity_symbol'] as String?,
     localPublicKey: row['local_public_key'] as String?,
     referralProgramEnabled: _readBool(row['referral_program_enabled']),
+    birthdaySmsEnabled: _readBool(row['birthday_sms_enabled']),
+    birthdaySmsMessage: row['birthday_sms_message'] as String?,
+    birthdaySmsHour:
+        (row['birthday_sms_hour'] as int?) ??
+        BusinessProfile.defaultBirthdaySmsHour,
   );
 }
 
@@ -800,6 +810,7 @@ CustomerRecord _customerFromRow(Map<String, Object?> row) {
     lastBirthdayPromptYear: row['last_birthday_prompt_year'] as int?,
     rewardsEarned: (row['rewards_earned'] as int?) ?? 0,
     lastVisitAt: _readNullableDate(row['last_visit_at']),
+    birthdaySmsConsent: _readBool(row['birthday_sms_consent']),
   );
 }
 

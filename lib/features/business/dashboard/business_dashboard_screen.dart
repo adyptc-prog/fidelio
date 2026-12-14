@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../app/providers/birthday_sms_providers.dart';
 import '../../../app/providers/business_customers_providers.dart';
 import '../../../app/providers/business_check_in_providers.dart';
 import '../../../app/providers/business_profile_providers.dart';
@@ -29,10 +32,26 @@ class _BusinessDashboardScreenState
   bool _checkingBirthdays = false;
   ModalRoute<dynamic>? _route;
 
+  /// Re-checks birthdays every minute, so a business that keeps Fidelio open
+  /// all day still gets the prompt (e.g. right after midnight).
+  Timer? _birthdayTimer;
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _birthdayTimer = Timer.periodic(
+      const Duration(minutes: 1),
+      (_) => _checkBirthdays(),
+    );
+    // Keeps the native birthday SMS bot up to date with the customers,
+    // the settings and the license.
+    ref.listenManual(birthdaySmsConfigProvider, (previous, next) {
+      final config = next.valueOrNull;
+      if (config != null) {
+        ref.read(birthdaySmsServiceProvider).sync(config);
+      }
+    }, fireImmediately: true);
   }
 
   @override
@@ -50,6 +69,7 @@ class _BusinessDashboardScreenState
 
   @override
   void dispose() {
+    _birthdayTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -75,7 +95,10 @@ class _BusinessDashboardScreenState
         if (customers == null) {
           return;
         }
-        final due = customersWithBirthdayDue(customers, today: DateTime.now());
+        final due = customersWithBirthdayDue(
+          customers,
+          today: ref.read(birthdayClockProvider)(),
+        );
         if (due.isEmpty) {
           return;
         }

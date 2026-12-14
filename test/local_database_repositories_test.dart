@@ -1,3 +1,4 @@
+import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fidelio/data/local_db/app_database.dart';
 import 'package:fidelio/data/repositories/drift_repositories.dart';
@@ -115,6 +116,22 @@ void main() {
     expect(updated?.cardAccentColor, 0xFF2563EB);
     expect(updated?.activitySymbol, 'robotics');
     expect(updated?.localPublicKey, 'public-key');
+    expect(updated?.birthdaySmsEnabled, isFalse);
+    expect(updated?.birthdaySmsMessage, isNull);
+    expect(updated?.birthdaySmsHour, 10);
+
+    await businesses.saveBusinessProfile(
+      updated!.copyWith(
+        birthdaySmsEnabled: true,
+        birthdaySmsMessage: 'La multi ani, {name}!',
+        birthdaySmsHour: 11,
+      ),
+    );
+    final withSms = await businesses.getBusinessProfile('business-1');
+    expect(withSms?.birthdaySmsEnabled, isTrue);
+    expect(withSms?.birthdaySmsMessage, 'La multi ani, {name}!');
+    expect(withSms?.birthdaySmsHour, 11);
+    expect(withSms?.displayName, 'Updated Shop');
 
     await businesses.deleteBusinessProfile('business-1');
     expect(await businesses.getBusinessProfile('business-1'), isNull);
@@ -164,6 +181,13 @@ void main() {
     expect(updated?.lastVisitAt, sameMoment(now));
     expect(updated?.hasBirthday, isTrue);
     expect(updated?.rewardsEarned, 4);
+    expect(updated?.birthdaySmsConsent, isFalse);
+
+    await customers.saveCustomer(updated!.copyWith(birthdaySmsConsent: true));
+    expect(
+      (await customers.getCustomer('customer-1'))?.birthdaySmsConsent,
+      isTrue,
+    );
 
     await customers.saveCustomer(
       CustomerRecord(
@@ -181,6 +205,62 @@ void main() {
     await customers.deleteCustomer('customer-1');
     expect(await customers.getCustomer('customer-1'), isNull);
   });
+
+  test(
+    'an existing database gains the birthday SMS columns without losing data',
+    () async {
+      final legacy = AppDatabase(
+        NativeDatabase.memory(
+          setup: (raw) {
+            raw.execute('''
+CREATE TABLE business_profiles (
+  business_id TEXT PRIMARY KEY,
+  display_name TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  referral_program_enabled INTEGER NOT NULL DEFAULT 0
+)''');
+            raw.execute('''
+CREATE TABLE customer_records (
+  customer_id TEXT PRIMARY KEY,
+  business_id TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL,
+  display_name TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'active',
+  phone TEXT,
+  birth_month INTEGER,
+  birth_day INTEGER
+)''');
+            raw.execute(
+              "INSERT INTO business_profiles VALUES ('business-1', 'Salon', 0, 1)",
+            );
+            raw.execute(
+              "INSERT INTO customer_records (customer_id, business_id, created_at, "
+              "updated_at, display_name, phone, birth_month, birth_day) VALUES "
+              "('customer-1', 'business-1', 0, 0, 'Ana', '0712345678', 5, 13)",
+            );
+          },
+        ),
+      );
+      addTearDown(legacy.close);
+
+      final profile = await DriftBusinessRepository(
+        legacy,
+      ).getBusinessProfile('business-1');
+      expect(profile?.displayName, 'Salon');
+      expect(profile?.referralProgramEnabled, isTrue);
+      expect(profile?.birthdaySmsEnabled, isFalse);
+      expect(profile?.birthdaySmsMessage, isNull);
+      expect(profile?.birthdaySmsHour, 10);
+
+      final customer = await DriftCustomerRepository(
+        legacy,
+      ).getCustomer('customer-1');
+      expect(customer?.phone, '0712345678');
+      expect(customer?.birthMonth, 5);
+      expect(customer?.birthdaySmsConsent, isFalse);
+    },
+  );
 
   test('subscription and loyalty cards support CRUD', () async {
     await cards.saveSubscriptionCard(
@@ -279,8 +359,14 @@ void main() {
       LoyaltyProgramType.visitChallenge,
     );
     expect((await cards.getLoyaltyCard('loyalty-1'))?.challengeWindowDays, 7);
-    expect((await cards.getLoyaltyCard('loyalty-1'))?.challengeStartedAt, sameMoment(now));
-    expect((await cards.getLoyaltyCard('loyalty-1'))?.startsAt, sameMoment(now));
+    expect(
+      (await cards.getLoyaltyCard('loyalty-1'))?.challengeStartedAt,
+      sameMoment(now),
+    );
+    expect(
+      (await cards.getLoyaltyCard('loyalty-1'))?.startsAt,
+      sameMoment(now),
+    );
     expect(
       (await cards.getLoyaltyCard('loyalty-1'))?.validUntil,
       sameMoment(now.add(const Duration(days: 90))),

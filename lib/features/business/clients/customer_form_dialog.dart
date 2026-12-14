@@ -33,6 +33,7 @@ class _CustomerFormDialogState extends ConsumerState<_CustomerFormDialog> {
   final _notesController = TextEditingController();
   int? _birthMonth;
   int? _birthDay;
+  bool _birthdaySmsConsent = false;
 
   @override
   void initState() {
@@ -47,6 +48,7 @@ class _CustomerFormDialogState extends ConsumerState<_CustomerFormDialog> {
     _notesController.text = customer.notes ?? '';
     _birthMonth = customer.birthMonth;
     _birthDay = customer.birthDay;
+    _birthdaySmsConsent = customer.birthdaySmsConsent;
   }
 
   @override
@@ -125,6 +127,22 @@ class _CustomerFormDialogState extends ConsumerState<_CustomerFormDialog> {
                             ),
                     ),
                     child: Text(_birthdayLabel()),
+                  ),
+                ),
+                CheckboxListTile(
+                  contentPadding: EdgeInsets.zero,
+                  controlAffinity: ListTileControlAffinity.leading,
+                  value: _birthdaySmsConsent,
+                  onChanged: (value) =>
+                      setState(() => _birthdaySmsConsent = value ?? false),
+                  title: Text(
+                    tr('Acceptă SMS de ziua lui', 'Agrees to a birthday SMS'),
+                  ),
+                  subtitle: Text(
+                    tr(
+                      'Bifează doar dacă clientul și-a dat acordul.',
+                      'Tick only if the customer agreed to it.',
+                    ),
                   ),
                 ),
               ],
@@ -218,6 +236,7 @@ class _CustomerFormDialogState extends ConsumerState<_CustomerFormDialog> {
             notes: _notesController.text,
             birthMonth: _birthMonth,
             birthDay: _birthDay,
+            birthdaySmsConsent: _birthdaySmsConsent,
           );
     } on CustomerValidationException catch (error) {
       if (!mounted) {

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../app/providers/birthday_sms_providers.dart';
 import '../../../app/providers/business_customers_providers.dart';
 import '../../../app/providers/business_subscriptions_providers.dart';
 import '../../../domain/entities/customer_record.dart';
@@ -83,6 +84,7 @@ class _CustomerDetails extends ConsumerWidget {
                       customer.birthDay!,
                     ),
                   ),
+                _BirthdaySmsLine(customer: customer),
                 _InfoLine(label: t('Notes'), value: customer.notes ?? '-'),
                 _InfoLine(label: 'ID', value: customer.customerId),
               ],
@@ -412,6 +414,40 @@ class _InfoLine extends StatelessWidget {
           Expanded(child: Text(value)),
         ],
       ),
+    );
+  }
+}
+
+/// The customer's birthday SMS consent and the bot's last attempt.
+class _BirthdaySmsLine extends ConsumerWidget {
+  const _BirthdaySmsLine({required this.customer});
+
+  final CustomerRecord customer;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final entry = ref
+        .watch(birthdaySmsLogProvider)
+        .valueOrNull?[customer.customerId];
+    if (!customer.birthdaySmsConsent && entry == null) {
+      return const SizedBox.shrink();
+    }
+    final String value;
+    if (entry == null) {
+      value = tr('acceptă', 'agreed');
+    } else {
+      final date =
+          '${entry.date.day.toString().padLeft(2, '0')}.'
+          '${entry.date.month.toString().padLeft(2, '0')}.${entry.date.year}';
+      value = entry.isFailed
+          ? tr('netrimis pe $date', 'not sent on $date')
+          : entry.isSent
+          ? tr('trimis pe $date', 'sent on $date')
+          : tr('în curs de trimitere ($date)', 'being sent ($date)');
+    }
+    return _InfoLine(
+      label: tr('SMS de ziua lui', 'Birthday SMS'),
+      value: value,
     );
   }
 }

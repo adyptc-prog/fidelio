@@ -2,6 +2,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter/material.dart';
 import 'package:fidelio/app/app.dart';
 import 'package:fidelio/app/providers/app_settings_providers.dart';
+import 'package:fidelio/app/providers/birthday_sms_providers.dart';
+import 'package:fidelio/app/providers/business_customers_providers.dart';
+import 'package:fidelio/data/services/birthday_sms_service.dart';
 import 'package:fidelio/app/providers/client_wallet_providers.dart';
 import 'package:fidelio/app/providers/license_providers.dart';
 import 'package:fidelio/core/constants/app_constants.dart';
@@ -22,6 +25,25 @@ import 'package:qr_flutter/qr_flutter.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 const _testClientWalletId = 'wallet-test';
+
+/// Stands in for the native birthday SMS bot: records what it is given and
+/// grants the SMS permission when asked.
+class _FakeBirthdaySmsService extends BirthdaySmsService {
+  final syncs = <Map<String, Object?>>[];
+  bool permission = false;
+
+  @override
+  Future<void> sync(Map<String, Object?> config) async => syncs.add(config);
+
+  @override
+  Future<bool> hasSmsPermission() async => permission;
+
+  @override
+  Future<bool> requestSmsPermission() async => permission = true;
+
+  @override
+  Future<String> autostartState() async => 'notApplicable';
+}
 
 void main() {
   testWidgets('shows mode selection screen', (WidgetTester tester) async {
@@ -300,6 +322,59 @@ void main() {
       await tester.tap(find.byIcon(Icons.arrow_back));
       await tester.pumpAndSettle();
       expect(find.text('Birthday Reward'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'business dashboard prompts a birthday reward after midnight while it stays open',
+    (tester) async {
+      tester.view.physicalSize = const Size(1000, 1600);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final db = AppDatabase.memory();
+      addTearDown(db.close);
+      var now = DateTime(2026, 5, 12, 23, 59, 30);
+
+      await DriftAppSettingsRepository(db).saveSelectedMode(AppMode.business);
+      await DriftBusinessRepository(db).saveBusinessProfile(
+        BusinessProfile(
+          businessId: 'business-1',
+          displayName: 'Coffee Shop',
+          createdAt: DateTime.utc(2026, 5, 1),
+        ),
+      );
+      await DriftCustomerRepository(db).saveCustomer(
+        CustomerRecord(
+          customerId: 'customer-1',
+          businessId: 'business-1',
+          createdAt: DateTime.utc(2026, 5, 1),
+          updatedAt: DateTime.utc(2026, 5, 1),
+          displayName: 'Ana Client',
+          birthMonth: 5,
+          birthDay: 13,
+        ),
+      );
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            appDatabaseProvider.overrideWithValue(db),
+            birthdayClockProvider.overrideWithValue(() => now),
+          ],
+          child: const LocalLoyaltyApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Birthday Reward'), findsNothing);
+
+      now = DateTime(2026, 5, 13, 0, 0, 30);
+      await tester.pump(const Duration(minutes: 1));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Birthday Reward'), findsOneWidget);
+      expect(find.textContaining("Ana Client's birthday"), findsOneWidget);
     },
   );
 
@@ -1528,6 +1603,75 @@ void main() {
         await DriftCardRepository(db).listSubscriptionCards('business-1'),
         hasLength(11),
       );
+    },
+  );
+
+  testWidgets(
+    'birthday SMS: the bot gets consenting customers and can be turned on from settings',
+    (tester) async {
+      tester.view.physicalSize = const Size(1000, 1800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final db = AppDatabase.memory();
+      addTearDown(db.close);
+      await _seedBusinessWithCustomer(db);
+      await DriftCustomerRepository(db).saveCustomer(
+        CustomerRecord(
+          customerId: 'customer-2',
+          businessId: 'business-1',
+          createdAt: DateTime.utc(2026, 5, 13),
+          updatedAt: DateTime.utc(2026, 5, 13),
+          displayName: 'Maria',
+          phone: '0712345678',
+          birthMonth: 3,
+          birthDay: 8,
+          birthdaySmsConsent: true,
+        ),
+      );
+      final sms = _FakeBirthdaySmsService();
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            appDatabaseProvider.overrideWithValue(db),
+            birthdaySmsServiceProvider.overrideWithValue(sms),
+          ],
+          child: const LocalLoyaltyApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // The dashboard handed the bot the one customer who agreed.
+      expect(sms.syncs, isNotEmpty);
+      final recipients = sms.syncs.last['customers']! as List;
+      expect(recipients, hasLength(1));
+      expect((recipients.single as Map)['id'], 'customer-2');
+      expect(sms.syncs.last['enabled'], isFalse);
+
+      await tester.tap(find.byIcon(Icons.settings));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(find.text('Birthday SMS'), 200);
+      await tester.tap(find.text('Birthday SMS'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('1 customers agreed to a birthday SMS'), findsOneWidget);
+      // Tests have no license: the screen says the bot needs one.
+      expect(
+        find.text('The bot sends messages only with an active license.'),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.byType(Switch));
+      await tester.pumpAndSettle();
+
+      expect(sms.permission, isTrue);
+      final business = await DriftBusinessRepository(
+        db,
+      ).getBusinessProfile('business-1');
+      expect(business?.birthdaySmsEnabled, isTrue);
+      expect(find.text('SMS permission'), findsOneWidget);
     },
   );
 }

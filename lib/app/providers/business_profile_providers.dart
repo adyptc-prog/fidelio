@@ -39,6 +39,11 @@ class BusinessProfileController extends AsyncNotifier<BusinessProfile?> {
       localPublicKey: _localSigningKey(profile, existing),
       referralProgramEnabled:
           existing?.referralProgramEnabled ?? profile.referralProgramEnabled,
+      birthdaySmsEnabled:
+          existing?.birthdaySmsEnabled ?? profile.birthdaySmsEnabled,
+      birthdaySmsMessage:
+          existing?.birthdaySmsMessage ?? profile.birthdaySmsMessage,
+      birthdaySmsHour: existing?.birthdaySmsHour ?? profile.birthdaySmsHour,
     );
     state = const AsyncLoading();
     state = await AsyncValue.guard(() async {
@@ -57,19 +62,32 @@ class BusinessProfileController extends AsyncNotifier<BusinessProfile?> {
     }
     state = const AsyncLoading();
     state = await AsyncValue.guard(() async {
-      final updated = BusinessProfile(
-        businessId: current.businessId,
-        displayName: current.displayName,
-        createdAt: current.createdAt,
-        activityDomain: current.activityDomain,
-        phone: current.phone,
-        email: current.email,
-        address: current.address,
-        cardAccentColor: current.cardAccentColor,
-        activitySymbol: current.activitySymbol,
-        localPublicKey: current.localPublicKey,
-        referralProgramEnabled: enabled,
-      );
+      final updated = current.copyWith(referralProgramEnabled: enabled);
+      await repository.saveBusinessProfile(updated);
+      return repository.getBusinessProfile(updated.businessId);
+    });
+  }
+
+  /// Updates the birthday SMS bot settings of the active business. An empty
+  /// [message] goes back to the default text.
+  Future<void> setBirthdaySmsSettings({
+    bool? enabled,
+    String? message,
+    int? hour,
+  }) async {
+    final repository = ref.read(businessRepositoryProvider);
+    final current = state.valueOrNull;
+    if (current == null) {
+      return;
+    }
+    final trimmed = message?.trim();
+    final updated = current.copyWith(
+      birthdaySmsEnabled: enabled,
+      birthdaySmsMessage: trimmed == null || trimmed.isEmpty ? null : trimmed,
+      clearBirthdaySmsMessage: trimmed != null && trimmed.isEmpty,
+      birthdaySmsHour: hour,
+    );
+    state = await AsyncValue.guard(() async {
       await repository.saveBusinessProfile(updated);
       return repository.getBusinessProfile(updated.businessId);
     });

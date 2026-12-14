@@ -9,6 +9,7 @@ import '../../../domain/entities/app_settings.dart';
 import '../../../domain/value_objects/app_mode.dart';
 import '../../../presentation/layouts/section_shell.dart';
 import '../../../presentation/widgets/change_app_mode_tile.dart';
+import 'birthday_sms_settings_screen.dart';
 import 'package:fidelio/app/localization/app_language.dart';
 import 'package:fidelio/presentation/widgets/language_tile.dart';
 
@@ -144,6 +145,24 @@ class BusinessSettingsScreen extends ConsumerWidget {
                   : (enabled) => ref
                         .read(businessProfileControllerProvider.notifier)
                         .setReferralProgramEnabled(enabled),
+            ),
+          ),
+          const SizedBox(height: 12),
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.cake_outlined),
+              title: Text(tr('SMS de ziua clientului', 'Birthday SMS')),
+              subtitle: Text(
+                (business.valueOrNull?.birthdaySmsEnabled ?? false)
+                    ? tr('Pornit', 'On')
+                    : tr('Oprit', 'Off'),
+              ),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (context) => const BirthdaySmsSettingsScreen(),
+                ),
+              ),
             ),
           ),
           const SizedBox(height: 12),

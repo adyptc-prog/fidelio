@@ -58,6 +58,48 @@ void main() {
       expect(customers.single.hasBirthday, isTrue);
     });
 
+    test(
+      'saveCustomer keeps the birthday SMS consent unless it is changed',
+      () async {
+        final controller = container.read(
+          businessCustomersControllerProvider.notifier,
+        );
+        await controller.saveCustomer(
+          displayName: 'Ana Pop',
+          phone: '0712345678',
+          birthdaySmsConsent: true,
+        );
+        final repository = DriftCustomerRepository(db);
+        final created = (await repository.listCustomers('business-1')).single;
+        expect(created.birthdaySmsConsent, isTrue);
+
+        await controller.saveCustomer(
+          customerId: created.customerId,
+          displayName: 'Ana Popescu',
+          phone: '0712345678',
+        );
+        expect(
+          (await repository.getCustomer(
+            created.customerId,
+          ))?.birthdaySmsConsent,
+          isTrue,
+        );
+
+        await controller.saveCustomer(
+          customerId: created.customerId,
+          displayName: 'Ana Popescu',
+          phone: '0712345678',
+          birthdaySmsConsent: false,
+        );
+        expect(
+          (await repository.getCustomer(
+            created.customerId,
+          ))?.birthdaySmsConsent,
+          isFalse,
+        );
+      },
+    );
+
     test('saveCustomer without a birthday leaves it unset', () async {
       await container
           .read(businessCustomersControllerProvider.notifier)
