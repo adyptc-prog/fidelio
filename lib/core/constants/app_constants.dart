@@ -7,7 +7,7 @@ import 'package:fidelio/app/localization/app_language.dart';class AppConstants {
   static const backupFileExtension = '.local-loyalty-backup';
 
   /// Keep in sync with the `version:` field in pubspec.yaml.
-  static const appVersion = '1.1.0';
+  static const appVersion = '1.1.1';
   static const appVersionLabel = 'v$appVersion';
 
   static const appTagline = 'Fidelio by Volt Academy';

@@ -1,7 +1,7 @@
 name: fidelio
 description: "Local loyalty and membership management for small businesses. No server accounts required."
 publish_to: 'none'
-version: 1.1.0+6
+version: 1.1.1+7
 
 environment:
   sdk: ^3.10.7
