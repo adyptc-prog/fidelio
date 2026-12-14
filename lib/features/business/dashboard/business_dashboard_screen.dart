@@ -27,12 +27,26 @@ class _BusinessDashboardScreenState
     extends ConsumerState<BusinessDashboardScreen>
     with WidgetsBindingObserver {
   bool _checkingBirthdays = false;
+  ModalRoute<dynamic>? _route;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
   }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Also rebuilds this screen when it becomes the top route again (e.g. a
+    // pushed screen or dialog was closed), which re-runs the birthday check.
+    _route = ModalRoute.of(context);
+  }
+
+  /// Whether the dashboard is the visible, top route. The birthday prompt
+  /// must not open on top of another screen or dialog (such as the customer
+  /// form, whose Save would then close the prompt instead of itself).
+  bool get _isTopRoute => _route?.isCurrent ?? true;
 
   @override
   void dispose() {
@@ -53,7 +67,7 @@ class _BusinessDashboardScreenState
     }
     _checkingBirthdays = true;
     try {
-      while (mounted) {
+      while (mounted && _isTopRoute) {
         final customers = ref
             .read(businessCustomersControllerProvider)
             .valueOrNull

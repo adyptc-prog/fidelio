@@ -245,6 +245,65 @@ void main() {
   );
 
   testWidgets(
+    'saving a customer with a birthday today closes the form; the reward prompt waits for the dashboard',
+    (tester) async {
+      tester.view.physicalSize = const Size(1000, 1600);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final db = AppDatabase.memory();
+      addTearDown(db.close);
+      await _seedBusinessWithCustomer(db);
+      final today = DateTime.now();
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [appDatabaseProvider.overrideWithValue(db)],
+          child: const LocalLoyaltyApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byIcon(Icons.people));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Ana Client'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Edit Customer'));
+      await tester.pumpAndSettle();
+
+      // Pick today's month/day through the date picker's text input mode.
+      await tester.tap(find.byIcon(Icons.cake_outlined));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.edit_outlined));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byType(TextField).last,
+        '${today.month}/${today.day}/2000',
+      );
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+      await tester.pumpAndSettle();
+
+      // The form closed and no reward prompt opened over the client screen.
+      expect(find.text('Birthday optional'), findsNothing);
+      expect(find.text('Birthday Reward'), findsNothing);
+      final saved = await DriftCustomerRepository(db).getCustomer('customer-1');
+      expect(saved?.birthMonth, today.month);
+      expect(saved?.birthDay, today.day);
+
+      // Back on the dashboard, the prompt shows up.
+      await tester.tap(find.byIcon(Icons.arrow_back));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.arrow_back));
+      await tester.pumpAndSettle();
+      expect(find.text('Birthday Reward'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
     'business dashboard still prompts a birthday reward a few days later',
     (tester) async {
       tester.view.physicalSize = const Size(1000, 1600);
@@ -817,40 +876,41 @@ void main() {
     },
   );
 
-  testWidgets('business loyalty shows license message before the form at free limit', (
-    tester,
-  ) async {
-    final db = AppDatabase.memory();
-    addTearDown(db.close);
-    await _seedBusinessWithCustomer(db);
-    await _seedFreeLimitCards(db);
+  testWidgets(
+    'business loyalty shows license message before the form at free limit',
+    (tester) async {
+      final db = AppDatabase.memory();
+      addTearDown(db.close);
+      await _seedBusinessWithCustomer(db);
+      await _seedFreeLimitCards(db);
 
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [appDatabaseProvider.overrideWithValue(db)],
-        child: const LocalLoyaltyApp(),
-      ),
-    );
-    await tester.pumpAndSettle();
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [appDatabaseProvider.overrideWithValue(db)],
+          child: const LocalLoyaltyApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
 
-    await tester.tap(find.byIcon(Icons.people));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Ana Client'));
-    await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.people));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Ana Client'));
+      await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Create Loyalty Card'));
-    await tester.pumpAndSettle();
+      await tester.tap(find.text('Create Loyalty Card'));
+      await tester.pumpAndSettle();
 
-    // Limita e verificată înainte de formular — nu se mai completează degeaba.
-    expect(find.text('Save'), findsNothing);
+      // Limita e verificată înainte de formular — nu se mai completează degeaba.
+      expect(find.text('Save'), findsNothing);
 
-    expect(find.text('License required'), findsOneWidget);
-    expect(find.textContaining('voltacademy007@gmail.com'), findsOneWidget);
-    expect(
-      await DriftCardRepository(db).listLoyaltyCards('business-1'),
-      isEmpty,
-    );
-  });
+      expect(find.text('License required'), findsOneWidget);
+      expect(find.textContaining('voltacademy007@gmail.com'), findsOneWidget);
+      expect(
+        await DriftCardRepository(db).listLoyaltyCards('business-1'),
+        isEmpty,
+      );
+    },
+  );
 
   testWidgets('business deletes customer from client details', (tester) async {
     final db = AppDatabase.memory();
