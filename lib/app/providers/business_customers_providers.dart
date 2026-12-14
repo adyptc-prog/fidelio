@@ -109,15 +109,20 @@ class BusinessCustomersController
   }
 
   /// Marks that the birthday reward prompt was shown (accepted or declined)
-  /// for [customerId] this calendar year, so it is not shown again.
-  Future<void> markBirthdayPrompted(String customerId) async {
+  /// for [customerId]'s birthday in [birthdayYear], so it is not shown again.
+  /// [birthdayYear] is the year of the birthday itself, which differs from
+  /// the current year when a late-December birthday is rewarded in January.
+  Future<void> markBirthdayPrompted(
+    String customerId, {
+    required int birthdayYear,
+  }) async {
     final repository = ref.read(customerRepositoryProvider);
     final existing = await repository.getCustomer(customerId);
     if (existing == null) {
       return;
     }
     await repository.saveCustomer(
-      existing.copyWith(lastBirthdayPromptYear: DateTime.now().year),
+      existing.copyWith(lastBirthdayPromptYear: birthdayYear),
     );
     await _refresh();
   }

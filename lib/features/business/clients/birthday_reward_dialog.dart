@@ -10,26 +10,29 @@ import '../../../domain/value_objects/card_status.dart';
 import 'birthday_reward_card_screen.dart';
 import 'package:fidelio/app/localization/app_language.dart';
 
-/// Shows the "grant a birthday reward?" prompt for [customer]. Handles the
-/// whole flow: Yes/No choice, picking a loyalty card when the customer has
-/// more than one, granting the bonus entry, and opening the shareable
-/// birthday card. Always marks the customer as prompted for this year,
-/// regardless of the outcome.
+/// Shows the "grant a birthday reward?" prompt for [customer]'s [birthday]
+/// (today, or a few days ago). Handles the whole flow: Yes/No choice,
+/// picking a loyalty card when the customer has more than one, granting the
+/// bonus entry, and opening the shareable birthday card. Always marks the
+/// customer as prompted for that birthday, regardless of the outcome.
 Future<void> showBirthdayRewardDialog(
   BuildContext context, {
   required CustomerRecord customer,
+  required DateTime birthday,
 }) {
   return showDialog<void>(
     context: context,
     barrierDismissible: false,
-    builder: (context) => _BirthdayRewardDialog(customer: customer),
+    builder: (context) =>
+        _BirthdayRewardDialog(customer: customer, birthday: birthday),
   );
 }
 
 class _BirthdayRewardDialog extends ConsumerStatefulWidget {
-  const _BirthdayRewardDialog({required this.customer});
+  const _BirthdayRewardDialog({required this.customer, required this.birthday});
 
   final CustomerRecord customer;
+  final DateTime birthday;
 
   @override
   ConsumerState<_BirthdayRewardDialog> createState() =>
@@ -43,11 +46,7 @@ class _BirthdayRewardDialogState extends ConsumerState<_BirthdayRewardDialog> {
   Widget build(BuildContext context) {
     return AlertDialog(
       title: Text(t('Birthday Reward')),
-      content: Text(
-        tr('Acorzi un cadou de ziua lui ${widget.customer.displayName}?',
-            'Do you want to grant a reward for ${widget.customer.displayName}\'s '
-            'birthday?'),
-      ),
+      content: Text(_question()),
       actions: [
         TextButton(
           onPressed: _isProcessing ? null : _decline,
@@ -58,6 +57,28 @@ class _BirthdayRewardDialogState extends ConsumerState<_BirthdayRewardDialog> {
           child: Text(_isProcessing ? t('Working...') : t('Yes')),
         ),
       ],
+    );
+  }
+
+  String _question() {
+    final name = widget.customer.displayName;
+    final birthday = widget.birthday;
+    final now = DateTime.now();
+    final isToday =
+        birthday.year == now.year &&
+        birthday.month == now.month &&
+        birthday.day == now.day;
+    if (isToday) {
+      return tr(
+        'Acorzi un cadou de ziua lui $name?',
+        'Do you want to grant a reward for $name\'s birthday?',
+      );
+    }
+    final month = _monthName(birthday.month);
+    return tr(
+      '$name a avut ziua pe ${birthday.day} $month. Acorzi un cadou?',
+      '$name\'s birthday was on $month ${birthday.day}. '
+          'Do you want to grant a birthday reward?',
     );
   }
 
@@ -105,7 +126,10 @@ class _BirthdayRewardDialogState extends ConsumerState<_BirthdayRewardDialog> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            tr('${widget.customer.displayName} nu are niciun card de fidelitate activ pentru cadou.', '${widget.customer.displayName} has no active loyalty card to reward.'),
+            tr(
+              '${widget.customer.displayName} nu are niciun card de fidelitate activ pentru cadou.',
+              '${widget.customer.displayName} has no active loyalty card to reward.',
+            ),
           ),
         ),
       );
@@ -131,7 +155,14 @@ class _BirthdayRewardDialogState extends ConsumerState<_BirthdayRewardDialog> {
       }
       setState(() => _isProcessing = false);
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(tr('Cadoul nu a putut fi acordat: $error', 'Could not grant the reward: $error'))),
+        SnackBar(
+          content: Text(
+            tr(
+              'Cadoul nu a putut fi acordat: $error',
+              'Could not grant the reward: $error',
+            ),
+          ),
+        ),
       );
       return;
     }
@@ -171,6 +202,27 @@ class _BirthdayRewardDialogState extends ConsumerState<_BirthdayRewardDialog> {
   Future<void> _markPrompted() {
     return ref
         .read(businessCustomersControllerProvider.notifier)
-        .markBirthdayPrompted(widget.customer.customerId);
+        .markBirthdayPrompted(
+          widget.customer.customerId,
+          birthdayYear: widget.birthday.year,
+        );
   }
+}
+
+String _monthName(int month) {
+  final months = [
+    t('January'),
+    t('February'),
+    t('March'),
+    t('April'),
+    t('May'),
+    t('June'),
+    t('July'),
+    t('August'),
+    t('September'),
+    t('October'),
+    t('November'),
+    t('December'),
+  ];
+  return months[month - 1];
 }

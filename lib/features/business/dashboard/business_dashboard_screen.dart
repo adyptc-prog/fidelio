@@ -61,14 +61,15 @@ class _BusinessDashboardScreenState
         if (customers == null) {
           return;
         }
-        final due = customersWithBirthdayToday(
-          customers,
-          today: DateTime.now(),
-        );
+        final due = customersWithBirthdayDue(customers, today: DateTime.now());
         if (due.isEmpty) {
           return;
         }
-        await showBirthdayRewardDialog(context, customer: due.first);
+        await showBirthdayRewardDialog(
+          context,
+          customer: due.first.customer,
+          birthday: due.first.birthday,
+        );
       }
     } finally {
       _checkingBirthdays = false;
@@ -184,8 +185,14 @@ class _BusinessDashboardScreenState
           );
         },
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, stackTrace) =>
-            Center(child: Text(tr('Panoul nu a putut fi încărcat: $error', 'Could not load dashboard: $error'))),
+        error: (error, stackTrace) => Center(
+          child: Text(
+            tr(
+              'Panoul nu a putut fi încărcat: $error',
+              'Could not load dashboard: $error',
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -258,7 +265,10 @@ class _ScanHistoryEntryCard extends StatelessWidget {
               ? t('Loading...')
               : scanCount == 0
               ? t('No scans recorded')
-              : tr('$scanCount scanări înregistrate', '$scanCount scans recorded'),
+              : tr(
+                  '$scanCount scanări înregistrate',
+                  '$scanCount scans recorded',
+                ),
         ),
         trailing: const Icon(Icons.chevron_right),
         onTap: onTap,
@@ -326,7 +336,10 @@ class _MetricsCard extends StatelessWidget {
             if (errorMessage != null) ...[
               const SizedBox(height: 12),
               Text(
-                tr('Nu s-au putut încărca toate statisticile: $errorMessage', 'Could not load all statistics: $errorMessage'),
+                tr(
+                  'Nu s-au putut încărca toate statisticile: $errorMessage',
+                  'Could not load all statistics: $errorMessage',
+                ),
                 style: const TextStyle(color: Colors.white),
               ),
             ],
@@ -430,7 +443,10 @@ class _LicenseStatusBanner extends ConsumerWidget {
               status.isExpiringSoon && status.daysUntilExpiry != null
                   ? status.daysUntilExpiry! <= 1
                         ? t('Expires tomorrow! Renew to avoid interruptions.')
-                        : tr('${status.daysUntilExpiry} zile rămase. Reînnoiește ca să eviți întreruperile.', '${status.daysUntilExpiry} days remaining. Renew to avoid interruptions.')
+                        : tr(
+                            '${status.daysUntilExpiry} zile rămase. Reînnoiește ca să eviți întreruperile.',
+                            '${status.daysUntilExpiry} days remaining. Renew to avoid interruptions.',
+                          )
                   : t('Unlimited cards enabled.'),
             ),
           ),

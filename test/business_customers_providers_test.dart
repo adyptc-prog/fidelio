@@ -7,6 +7,7 @@ import 'package:fidelio/data/repositories/drift_repositories.dart';
 import 'package:fidelio/data/services/birthday_notification_service.dart';
 import 'package:fidelio/domain/entities/business_profile.dart';
 import 'package:fidelio/domain/entities/customer_record.dart';
+import 'package:fidelio/domain/services/birthday_service.dart';
 
 class _NoopBirthdayNotificationService implements BirthdayNotificationService {
   @override
@@ -69,7 +70,7 @@ void main() {
     });
 
     test(
-      'markBirthdayPrompted records the current year without touching other fields',
+      'markBirthdayPrompted records the birthday year without touching other fields',
       () async {
         await container
             .read(businessCustomersControllerProvider.notifier)
@@ -85,15 +86,40 @@ void main() {
 
         await container
             .read(businessCustomersControllerProvider.notifier)
-            .markBirthdayPrompted(created.customerId);
+            .markBirthdayPrompted(created.customerId, birthdayYear: 2026);
 
         final updated = await DriftCustomerRepository(
           db,
         ).getCustomer(created.customerId);
-        expect(updated?.lastBirthdayPromptYear, DateTime.now().year);
+        expect(updated?.lastBirthdayPromptYear, 2026);
         expect(updated?.phone, '0700000000');
         expect(updated?.birthMonth, 5);
         expect(updated?.birthDay, 13);
+      },
+    );
+
+    test(
+      'markBirthdayPrompted keeps last year for a December birthday rewarded in January',
+      () async {
+        await container
+            .read(businessCustomersControllerProvider.notifier)
+            .saveCustomer(displayName: 'Ana Pop', birthMonth: 12, birthDay: 30);
+        final created = (await DriftCustomerRepository(
+          db,
+        ).listCustomers('business-1')).single;
+
+        await container
+            .read(businessCustomersControllerProvider.notifier)
+            .markBirthdayPrompted(created.customerId, birthdayYear: 2026);
+
+        final updated = await DriftCustomerRepository(
+          db,
+        ).getCustomer(created.customerId);
+        expect(updated?.lastBirthdayPromptYear, 2026);
+        expect(
+          customersWithBirthdayDue([updated!], today: DateTime(2027, 1, 3)),
+          isEmpty,
+        );
       },
     );
   });

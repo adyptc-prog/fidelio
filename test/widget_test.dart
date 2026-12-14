@@ -244,6 +244,99 @@ void main() {
     },
   );
 
+  testWidgets(
+    'business dashboard still prompts a birthday reward a few days later',
+    (tester) async {
+      tester.view.physicalSize = const Size(1000, 1600);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final db = AppDatabase.memory();
+      addTearDown(db.close);
+      final now = DateTime.now();
+      final birthday = DateTime(now.year, now.month, now.day - 3);
+      const months = [
+        'January',
+        'February',
+        'March',
+        'April',
+        'May',
+        'June',
+        'July',
+        'August',
+        'September',
+        'October',
+        'November',
+        'December',
+      ];
+
+      await DriftAppSettingsRepository(db).saveSelectedMode(AppMode.business);
+      await DriftBusinessRepository(db).saveBusinessProfile(
+        BusinessProfile(
+          businessId: 'business-1',
+          displayName: 'Coffee Shop',
+          createdAt: DateTime.utc(2026, 5, 13),
+        ),
+      );
+      await DriftCustomerRepository(db).saveCustomer(
+        CustomerRecord(
+          customerId: 'customer-1',
+          businessId: 'business-1',
+          createdAt: DateTime.utc(2026, 5, 13),
+          updatedAt: DateTime.utc(2026, 5, 13),
+          displayName: 'Ana Client',
+          birthMonth: birthday.month,
+          birthDay: birthday.day,
+        ),
+      );
+      await DriftCardRepository(db).saveLoyaltyCard(
+        LoyaltyCard(
+          businessId: 'business-1',
+          cardId: 'loyalty-1',
+          customerId: 'customer-1',
+          name: 'Coffee Loyalty',
+          createdAt: DateTime.utc(2026, 5, 13),
+          status: CardStatus.active,
+          currentStamps: 2,
+          rewardThreshold: 8,
+        ),
+      );
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [appDatabaseProvider.overrideWithValue(db)],
+          child: const LocalLoyaltyApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Birthday Reward'), findsOneWidget);
+      expect(
+        find.textContaining(
+          "Ana Client's birthday was on "
+          '${months[birthday.month - 1]} ${birthday.day}.',
+        ),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.widgetWithText(FilledButton, 'Yes'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Happy Birthday, Ana Client!'), findsOneWidget);
+
+      final updatedCard = await DriftCardRepository(
+        db,
+      ).getLoyaltyCard('loyalty-1');
+      expect(updatedCard?.currentStamps, 3);
+
+      final updatedCustomer = await DriftCustomerRepository(
+        db,
+      ).getCustomer('customer-1');
+      expect(updatedCustomer?.lastBirthdayPromptYear, birthday.year);
+    },
+  );
+
   testWidgets('declining a birthday reward does not change the loyalty card', (
     tester,
   ) async {
